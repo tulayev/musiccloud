@@ -11,6 +11,10 @@ namespace Infrastructure.Data.Configurations
             builder.HasOne(t => t.Track)
                 .WithMany(c => c.Comments)
                 .OnDelete(DeleteBehavior.Cascade);
+
+            // SQLite drops DateTime.Kind, so without this the API returns UTC times with no "Z".
+            builder.Property(c => c.CreatedAtUtc)
+                .HasConversion(v => v, v => DateTime.SpecifyKind(v, DateTimeKind.Utc));
         }
     }
 }

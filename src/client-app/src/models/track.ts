@@ -7,14 +7,21 @@ interface Uploader {
     image?: string
 }
 
-export interface Track {
+export interface TrackFormValues {
     id: string
     title: string
     author: string
     genre: string
-    uploader?: Uploader
-    poster?: AppFile
-    audio?: AppFile
     posterId?: number
     audioId?: number
+}
+
+export interface Track {
+    id: string
+    title: string
+    author: string
+    genre: string | null
+    uploader?: Uploader | null
+    poster?: AppFile | null
+    audio?: AppFile | null
 }

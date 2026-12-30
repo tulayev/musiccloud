@@ -1,89 +1,56 @@
-import { Formik } from 'formik';
-import { observer } from 'mobx-react-lite';
-import { useEffect, useState } from 'react';
+import { Form, Formik } from 'formik';
 import * as Yup from 'yup';
 import { v4 as uuidv4 } from 'uuid';
-import Spinner from '../../layout/Spinner';
-import { PlayList } from '../../models';
+import { PlayListFormValues } from '../../models';
 import { useStore } from '../../store/store';
-import { Button, Form, Header } from 'semantic-ui-react';
+import { Button, Header } from 'semantic-ui-react';
 import MyTextInput from '../../components/form/MyTextInput';
 
+const validationSchema = Yup.object({
+  name: Yup.string().trim().required('Поле название плейлиста должно быть заполнено')
+});
+
 interface Props {
-  id?: string;
+  /** Omit to create a new playlist. */
+  playList?: PlayListFormValues;
 }
 
-const PlayListForm = ({id}: Props) => {
-  const {playListStore} = useStore();
-  const {modalStore} = useStore();
-  const {createPlayList, loadPlayListSingle, updatePlayList, loadingInitial, loading} = playListStore
-  const [playList, setPlayList] = useState({
-    id: '',
-    name: ''
-  });
+export default function PlayListForm({playList}: Props) {
+  const {playListStore, modalStore} = useStore();
+  const {createPlayList, updatePlayList} = playListStore;
 
-  useEffect(() => {
-    if (id) {
-      loadPlayListSingle(id)
-        .then(playList => setPlayList(playList!));
-    }
-  }, [id, loadPlayListSingle]);
-
-  const validationSchema = Yup.object({
-    name: Yup.string().required('Поле название плейлиста должно быть заполнено')
-  });
-
-  function handleFormSubmit(playList: PlayList) {
-    if (playList.id.length === 0) {
-      const newPlayList = {
-        ...playList,
-        id: uuidv4()
-      }
-
-      createPlayList(newPlayList)
-        .then(() => {
-          modalStore.closeModal();
-          window.location.reload();
-        });
-    } else {
-      updatePlayList(playList)
-        .then(() => {
-          modalStore.closeModal();
-          window.location.reload();
-        });
+  async function handleFormSubmit({name}: {name: string}) {
+    try {
+      await (playList 
+        ? updatePlayList({id: playList.id, name: name.trim()}) 
+        : createPlayList({id: uuidv4(), name: name.trim()}));
+      modalStore.closeModal();
+    } catch (err) {
+      console.log(err);
     }
   }
 
-  if (loadingInitial)
-    return <Spinner />
-
   return (
     <Formik
-      initialValues={playList}
+      initialValues={{name: playList?.name ?? ''}}
       validationSchema={validationSchema}
-      onSubmit={values => handleFormSubmit(values)}
-      enableReinitialize
+      onSubmit={handleFormSubmit}
     >
-      {({ handleSubmit, isValid, isSubmitting, dirty }) => (
-        <Form 
-          className="ui form" 
-          onSubmit={handleSubmit} 
-          autoComplete="off"
-        >
-          <Header content="Плейлист" sub color="teal" />
-          <MyTextInput name="name" placeholder="Название"  />
-          <Button 
-            disabled={isSubmitting || !dirty || !isValid}
-            loading={loading} 
-            floated="right" 
-            type="submit" 
-            content="Submit" 
-            positive 
-          />
+      {({ isValid, isSubmitting, dirty }) => (
+        <Form className="ui form" autoComplete="off">
+          <Header as="h2" content={playList ? 'Изменить плейлист' : 'Новый плейлист'} />
+          <MyTextInput name="name" placeholder="Название" />
+          <div className="form-actions">
+            <Button 
+              disabled={isSubmitting || !dirty || !isValid}
+              loading={isSubmitting} 
+              type="submit" 
+              content="Сохранить" 
+              primary 
+            />
+          </div>
         </Form>
       )}
     </Formik> 
   )
 }
-
-export default observer(PlayListForm)

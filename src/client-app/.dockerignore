@@ -1,0 +1,4 @@
+node_modules
+build
+# Old demo songs, not used by the app. In production /uploads belongs to the API.
+public/uploads

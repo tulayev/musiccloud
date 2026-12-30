@@ -20,7 +20,7 @@ namespace Infrastructure.Data
         {
             base.OnModelCreating(modelBuilder);
 
-            modelBuilder.ApplyConfigurationsFromAssembly(typeof(Track).Assembly);
+            modelBuilder.ApplyConfigurationsFromAssembly(typeof(DataContext).Assembly);
             Seed.SeedInitialData(modelBuilder);
         }
     }

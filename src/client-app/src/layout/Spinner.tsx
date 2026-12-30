@@ -1,17 +1,9 @@
-import { Dimmer, Loader } from 'semantic-ui-react';
+import { Loader } from 'semantic-ui-react';
 
-interface Props {
-    inverted?: boolean;
-    content?: string;
-}
-
-export default function Spinner({inverted = true, content = 'Загрузка...'}: Props) {
-    return (
-      <Dimmer 
-        active={true} 
-        inverted={inverted}
-      >
-        <Loader content={content} />
-      </Dimmer>
-    )
+export default function Spinner({content = 'Загрузка...'}: {content?: string}) {
+  return (
+    <div className="page-spinner">
+      <Loader active inverted inline="centered" content={content} />
+    </div>
+  )
 }

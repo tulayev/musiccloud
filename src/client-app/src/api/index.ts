@@ -1,17 +1,12 @@
 import axios, { AxiosError, AxiosResponse } from 'axios';
 import { toast } from 'react-toastify';
+import { API_ORIGIN } from '../config';
 import { User, UserFormValues } from '../models/user';
 import { store } from '../store/store';
 import history from '../utils/history';
-import { AppFile, PlayList, PlayListTrack, Track } from '../models';
+import { AppFile, PlayList, PlayListFormValues, PlayListTrack, Track, TrackFormValues } from '../models';
 
-const sleep = (delay: number) => {
-  return new Promise((resolve) => {
-    setTimeout(resolve, delay);
-  });
-}
-
-axios.defaults.baseURL = 'http://localhost:5000/api';
+axios.defaults.baseURL = `${API_ORIGIN}/api`;
 
 axios.interceptors.request.use(config => {
   const token = store.commonStore.token;
@@ -23,44 +18,48 @@ axios.interceptors.request.use(config => {
   return config;
 })
 
-axios.interceptors.response.use(async res => {
-  await sleep(1000);
-  return res;
-}, (err: AxiosError) => {
-  const {data: d, status, config} = err.response!;
-  const data: any = d!;
+// Always rejects, so callers can rely on "resolved" meaning "succeeded".
+// Rejects with a list of messages for validation errors, otherwise with the original error.
+axios.interceptors.response.use(undefined, (err: AxiosError) => {
+  if (!err.response) {
+    toast.error('Сервер недоступен');
+    return Promise.reject(err);
+  }
+
+  const {status, config} = err.response;
+  const data: any = err.response.data;
   
   switch (status) {
     case 400:
       if (typeof data === 'string') {
         toast.error(data);
-      }
-      if (config.method === 'get' && data.errors.hasOwnProperty('id')) {
-        history.replace('/not-found');
-      }
-      if (data.errors) {
-        const modalStateErrors = [];
-
-        for (const key in data.errors) {
-          if (data.errors[key]) {
-            modalStateErrors.push(data.errors[key]);
-          }
+      } else if (data?.errors) {
+        if (config.method === 'get' && 'id' in data.errors) {
+          history.replace('/not-found');
         }
 
-        throw modalStateErrors.flat();
+        return Promise.reject(Object.values(data.errors).flat());
       }
-      break
+      break;
     case 401:
-      toast.error('unauthorized');
+      if (store.commonStore.token) {
+        store.userStore.logout();
+        toast.error('Сессия истекла, войдите снова');
+      }
       break;
     case 404:
       history.replace('/not-found');
+      break;
+    case 413:
+      toast.error('Файл слишком большой');
       break;
     case 500:
       store.commonStore.setServerError(data);
       history.replace('/server-error');
       break;
   }
+
+  return Promise.reject(err);
 });
 
 const responseBody = <T> (response: AxiosResponse<T>) => response.data
@@ -75,18 +74,19 @@ const requests = {
 const Tracks = {
   list: () => requests.get<Track[]>('/tracks'),
   details: (id: string) => requests.get<Track>(`/tracks/${id}`),
-  create: (track: Track) => requests.post<void>('/tracks', track),
-  update: (track: Track) => requests.put<void>(`/tracks/${track.id}`, track),
+  create: (track: TrackFormValues) => requests.post<void>('/tracks', track),
+  update: (track: TrackFormValues) => requests.put<void>(`/tracks/${track.id}`, track),
   delete: (id: string) => requests.del<void>(`/tracks/${id}`),
 }
 
 const PlayLists = {
   list: () => requests.get<PlayList[]>('/playlists'),
   details: (id: string) => requests.get<PlayList>(`/playlists/${id}`),
-  create: (playList: PlayList) => requests.post<void>('/playlists', playList),
-  update: (playList: PlayList) => requests.put<void>(`/playlists/${playList.id}`, playList),
+  create: (playList: PlayListFormValues) => requests.post<void>('/playlists', playList),
+  update: (playList: PlayListFormValues) => requests.put<void>(`/playlists/${playList.id}`, playList),
   delete: (id: string) => requests.del<void>(`/playlists/${id}`),
-  addToPlayList: (playListTrack: PlayListTrack) => requests.post<void>('/addtoplaylist', playListTrack),
+  addTrack: (playListTrack: PlayListTrack) => requests.post<void>('/playlists/addtoplaylist', playListTrack),
+  removeTrack: ({playListId, trackId}: PlayListTrack) => requests.del<void>(`/playlists/${playListId}/tracks/${trackId}`),
 }
 
 const Account = {
@@ -100,9 +100,7 @@ const Files = {
     const formData = new FormData();
     formData.append('file', file);
 
-    return axios.post<AppFile>('files', formData, {
-      headers: {'Content-type': 'multipart/form-data'}
-    });
+    return requests.post<AppFile>('/files', formData);
   }
 }
 

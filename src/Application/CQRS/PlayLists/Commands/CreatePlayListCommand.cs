@@ -1,8 +1,8 @@
 ﻿using Application.Helpers;
 using MediatR;
-using Models;
+using Application.DTOs.PlayLists;
 
 namespace Application.CQRS.PlayLists.Commands
 {
-    public record CreatePlayListCommand(PlayList PlayList) : IRequest<ApiResponse<bool>>;
+    public record CreatePlayListCommand(PlayListFormDto PlayList) : IRequest<ApiResponse<bool>>;
 }

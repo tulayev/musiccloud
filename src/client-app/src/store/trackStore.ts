@@ -1,11 +1,12 @@
 import { makeAutoObservable, runInAction } from 'mobx';
 import api from '../api';
-import { Track } from '../models';
+import { Track, TrackFormValues } from '../models';
+import { store } from './store';
 
+// create/update/delete reject on failure; the API layer has already shown the error.
 export default class TrackStore {
   tracks: Track[] = [];
   track: Track | undefined = undefined;
-  loading = false;
   loadingInitial = false;
 
   constructor() {
@@ -17,74 +18,40 @@ export default class TrackStore {
     
     try {
       const tracksFromDb = await api.Tracks.list();
-
-      runInAction(() => {
-          this.tracks = tracksFromDb;
-      });
-      
-      this.setLoadingInitial(false);
+      runInAction(() => this.tracks = tracksFromDb);
     } catch (err) {
       console.log(err);
+    } finally {
       this.setLoadingInitial(false);
     }
   }
 
   loadTrackSingle = async (id: string) => {
-    this.setLoadingInitial(true);
+    if (this.track?.id !== id) {
+      this.track = undefined;
+    }
     
     try {
       const trackFromDb = await api.Tracks.details(id);
       
-      runInAction(() => {
-        this.track = trackFromDb;
-      });
-      
-      this.setLoadingInitial(false)
-      return this.track;
+      runInAction(() => this.track = trackFromDb);
+      store.playerStore.syncTrack(trackFromDb);
+
+      return trackFromDb;
     } catch (err) {
       console.log(err);
-      this.setLoadingInitial(false);
     }
   }
 
-  createTrack = async (track: Track) => {
-    this.setLoading(true);
-    
-    try {
-      await api.Tracks.create(track);
-      this.setLoading(false);
-    } catch (err) {
-      console.log(err);
-      this.setLoading(false);
-    }
-  }
+  createTrack = (track: TrackFormValues) => api.Tracks.create(track);
   
-  updateTrack = async (track: Track) => {
-    this.setLoading(true);
-    
-    try {
-      await api.Tracks.update(track);
-      this.setLoading(false);
-    } catch (err) {
-      console.log(err);
-      this.setLoading(false);
-    }
-  }
+  updateTrack = (track: TrackFormValues) => api.Tracks.update(track);
 
   deleteTrack = async (id: string) => {
-    this.setLoading(true);
+    await api.Tracks.delete(id);
 
-    try {
-      await api.Tracks.delete(id);
-      this.setLoading(false);
-    } catch (err) {
-      console.log(err);
-      this.setLoading(false);
-    }
-  }
-
-  setLoading = (state: boolean) => {
-    this.loading = state;
+    runInAction(() => this.tracks = this.tracks.filter(t => t.id !== id));
+    store.playerStore.removeTrack(id);
   }
 
   setLoadingInitial = (state: boolean) => {

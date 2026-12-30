@@ -1,18 +1,11 @@
 import { Link } from 'react-router-dom';
-import { Button, Header, Icon, Segment } from 'semantic-ui-react';
+import { Button } from 'semantic-ui-react';
+import EmptyState from '../../components/EmptyState';
 
 export default function NotFound() {
   return (
-    <Segment placeholder>
-      <Header icon>
-        <Icon name="search" />
-        Увы, такой страницы больше нет...
-      </Header>
-      <Segment.Inline>
-        <Button as={Link} to="/" primary>
-          Назад на главную
-        </Button>
-      </Segment.Inline>
-    </Segment>
+    <EmptyState icon="search" text="Увы, такой страницы больше нет...">
+      <Button as={Link} to="/" primary content="Назад на главную" />
+    </EmptyState>
   )
 }

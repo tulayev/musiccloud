@@ -3,8 +3,11 @@ using API.Middleware;
 using Application;
 using Application.Hubs;
 using Infrastructure;
+using Infrastructure.Services.Files;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc.Authorization;
+using Microsoft.AspNetCore.StaticFiles;
+using Microsoft.Extensions.FileProviders;
 
 
 var builder = WebApplication.CreateBuilder(args);
@@ -30,6 +33,22 @@ if (app.Environment.IsDevelopment())
     app.UseSwagger();
     app.UseSwaggerUI();
 }
+
+// Files uploaded through LocalFileAccessorService (when Cloudinary is not configured).
+var uploadsRoot = LocalFileAccessorService.ResolveRoot(app.Configuration, app.Environment.ContentRootPath);
+Directory.CreateDirectory(uploadsRoot);
+
+var contentTypes = new FileExtensionContentTypeProvider();
+contentTypes.Mappings[".flac"] = "audio/flac";
+contentTypes.Mappings[".ogg"] = "audio/ogg";
+
+app.UseStaticFiles(new StaticFileOptions
+{
+    FileProvider = new PhysicalFileProvider(uploadsRoot),
+    RequestPath = LocalFileAccessorService.RequestPath,
+    ContentTypeProvider = contentTypes,
+    OnPrepareResponse = ctx => ctx.Context.Response.Headers["X-Content-Type-Options"] = "nosniff"
+});
 
 app.UseRouting();
 

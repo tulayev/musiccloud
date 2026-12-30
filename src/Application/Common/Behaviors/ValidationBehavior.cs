@@ -37,14 +37,7 @@ namespace Application.Common.Behaviors
                 return errors.First();
             }
 
-            try
-            {
-                return await next();
-            }
-            catch(Exception ex)
-            {
-                return ApiResponse<TResponse>.Failure(ex).Value;
-            }
+            return await next();
         }
     }
 }

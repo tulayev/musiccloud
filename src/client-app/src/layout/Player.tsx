@@ -1,278 +1,206 @@
-import { useEffect, useRef, useState } from 'react';
+import { observer } from 'mobx-react-lite';
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { Icon } from 'semantic-ui-react';
+import Cover from '../components/Cover';
+import { useStore } from '../store/store';
+import { formatTime } from '../utils/formatTime';
 
-const tempTrackList = [
-  {
-    name: "Take What You Want",
-    artist: "Post Malone, Ozzy Osbourne & Travi$ Scott",
-    image: "https://i.ytimg.com/vi/d5Sm84rUsL4/maxresdefault.jpg",
-    path: "/uploads/post_malone_take_what_you_want.mp3"
-  },
-  {
-    name: "10 Feet Down",
-    artist: "NF & Ruelle",
-    image: "https://pesenki.net/uploads/mini/postery-pesen/da/f8188121ae23df48de70a4b00b377b.jpg",
-    path: "/uploads/nf_10_feet_down.mp3"
-  },
-  {
-    name: "Him & I",
-    artist: "G-Eazy & Halsey",
-    image: "https://i.discogs.com/qQCUQUB1JV7ue6SbMW2_oZPS35lSXxFqlVbzqYNJBUw/rs:fit/g:sm/q:90/h:600/w:600/czM6Ly9kaXNjb2dz/LWRhdGFiYXNlLWlt/YWdlcy9SLTExODc0/ODc2LTE1NjMwNDI2/NjYtMjUyNi5qcGVn.jpeg",
-    path: "/uploads/g-eazy_him_i.mp3"
-  }
-];
+const repeatTitles = {
+  off: 'Повтор выключен',
+  all: 'Повтор всех треков',
+  one: 'Повтор одного трека'
+};
 
-export default function Player() {
-  const [trackIndex, setTrackIndex] = useState(0);
-  const [audio] = useState(() => new Audio());
-  const [playing, setPlaying] = useState(false) ;
-  const [volume, setVolume] = useState(100);
-  const [muted, setMuted] = useState(false);
-  const [trackProgress, setTrackProgress] = useState(0);
-  const [currentTime, setCurrentTime] = useState('00:00');
-  const [duration, setDuration] = useState('00:00');
+// The filled part of the slider is drawn by CSS from this variable.
+const fill = (value: number, max: number) => 
+  ({'--fill': `${max > 0 ? (value / max) * 100 : 0}%`}) as React.CSSProperties;
 
-  const reset = () => {
-    setCurrentTime('00:00');
-    setDuration('00:00');
-    setTrackProgress(0);
-  }
-
-  const loadTrack = () => {
-    reset();
-
-    audio.src = tempTrackList[trackIndex].path;
-    audio.load();
-  }
-
-  const play = () => {
-    setPlaying(true);
-    audio.play().catch((err: DOMException) => {
-      if (err.name !== 'AbortError') {
-        console.error(err);
-      }
-    });
-  }
-
-  const pause = () => {
-    setPlaying(false);
-    audio.pause();
-  }
-
-  const prev = () => {
-      if (trackIndex > 0) {
-        setTrackIndex(trackIndex - 1);
-      }
-      else {
-        setTrackIndex(tempTrackList.length - 1);
-      }
-  
-      loadTrack();
-      play();
-  }
-    
-  const next = () => {
-      if (trackIndex < tempTrackList.length - 1) {
-        setTrackIndex(trackIndex + 1);
-      }
-      else {
-        setTrackIndex(0);
-      }
-      
-      loadTrack();
-      play();
-  }  
-
-  const remoteUpdate = () => {
-    let progressPosition = 0;
-    
-    if (!isNaN(audio.duration)) {
-      progressPosition = audio.currentTime * (100 / audio.duration);
-      setTrackProgress(progressPosition);
-
-      let currentMinutes: number | string = Math.floor(audio.currentTime / 60);
-      let currentSeconds: number | string = Math.floor(audio.currentTime - currentMinutes * 60);
-      let durationMinutes: number | string = Math.floor(audio.duration / 60);
-      let durationSeconds: number | string = Math.floor(audio.duration - durationMinutes * 60);
-
-      if (currentSeconds < 10) 
-          currentSeconds = `0${currentSeconds}`;
-      if (durationSeconds < 10) 
-          durationSeconds = `0${durationSeconds}`; 
-      if (currentMinutes < 10) 
-          currentMinutes = `0${currentMinutes}`;
-      if (durationMinutes < 10) 
-          durationMinutes = `0${durationMinutes}`; 
-
-      setCurrentTime(`${currentMinutes}:${currentSeconds}`);
-      setDuration(`${durationMinutes}:${durationSeconds}`);
-    }
-  }
-
-  const seek = (value: number) => {
-    audio.currentTime = audio.duration * value / 100;
-  }
-
-  const changeVolume = (value: number) => {
-    setVolume(value);
-    audio.volume = value / 100;
-  }
-
-  const mute = () => {
-    const nextMuted = !muted;
-    setMuted(nextMuted);
-    audio.muted = nextMuted;
-  }
-
-  const nextRef = useRef(next);
-  useEffect(() => {
-    nextRef.current = next;
-  });
-
-  useEffect(() => {
-    const handleEnded = () => nextRef.current();
-    audio.addEventListener('ended', handleEnded);
-    return () => audio.removeEventListener('ended', handleEnded);
-  }, [audio]);
-
-  useEffect(() => {
-    const id = setInterval(remoteUpdate, 1000);
-    return () => clearInterval(id);
-  }, []);
-
-  useEffect(() => {
-    if (trackIndex >= 0) {
-      loadTrack();
-    }
-  }, [trackIndex]);
+const PlaybackBar = observer(() => {
+  const {playerStore} = useStore();
+  const {currentTime, duration, seek} = playerStore;
 
   return (
-    <div className="player_container">
-      <div className="player">
-        <div className="player_left_content">
-          <div className="content">
-              <span className="album-link">
-                <img 
-                  src={ tempTrackList[trackIndex].image }
-                  alt={ tempTrackList[trackIndex].name }
-                  className="album-artwork" 
-                />
-              </span>
-
-              <div className="track-info">
-                <span className="track-name">
-                  { tempTrackList[trackIndex].name }
-                </span>
-                <span className="artist-name">
-                  { tempTrackList[trackIndex].artist }
-                </span>
-              </div>
-          </div>
-        </div>
-
-        <div className="player_center_content">
-          <div className="content player-controls">
-            <div className="buttons">
-              <button 
-                onClick={() => prev()}
-                id="prevBtn" 
-                className="control-button previous" 
-                title="Previous button"
-              >
-                <img 
-                  src="/assets/images/previous.png" 
-                  alt="Previous" 
-                />
-              </button>
-              
-              <button 
-                onClick={() => play()}
-                style={{ display: `${ playing ? 'none' : 'inline' }` }}
-                id="playBtn" 
-                className="control-button play" 
-                title="Play button"
-              >
-                <img 
-                  src="/assets/images/play.png" 
-                  alt="Play" 
-                />
-              </button>
-              
-              <button 
-                onClick={() => pause()}
-                style={{ display: `${ playing ? 'inline' : 'none' }` }}
-                id="pauseBtn" 
-                className="control-button pause" 
-                title="Pause button" 
-              >
-                <img 
-                  src="/assets/images/pause.png" 
-                  alt="Pause" 
-                />
-              </button>
-                
-              <button 
-                onClick={() => next()}
-                id="nextBtn" 
-                className="control-button next" 
-                title="Next button"
-              >
-                <img 
-                  src="/assets/images/next.png" 
-                  alt="Next" 
-                />
-              </button>
-            </div>
-
-            <div className="playback-bar">
-                <span id="currentTime" className="progress-time current">
-                  { currentTime }
-                </span>
-                <div className="progressbar">
-                  <input 
-                    value={ trackProgress }
-                    onChange={(e) => seek(parseInt(e.target.value))} 
-                    id="trackProgress" 
-                    type="range" 
-                    min="0" 
-                    max="100" 
-                    className="progressbar-bg" 
-                  />
-                </div>
-                <span id="duration" className="progress-time remaining">
-                  { duration }
-                </span>
-            </div>
-          </div>
-        </div>
-
-        <div className="player_right_content">
-          <div className="volume-bar">
-            <button
-              onClick={() => mute()}
-              id="muteBtn"
-              className="control-button volume"
-              title={muted ? 'Unmute' : 'Mute'}
-            >
-              <img 
-                src="/assets/images/volume.png" 
-                alt="Volume" 
-              />
-            </button>
-            
-            <div className="progressbar">
-              <input 
-                value={ volume }
-                onChange={(e) => changeVolume(parseInt(e.target.value))}
-                id="volumeProgress" 
-                type="range" 
-                min="0" 
-                max="100" 
-                className="progressbar-bg" 
-              />
-            </div>
-          </div>
-        </div>
-      </div>
+    <div className="playback-bar">
+      <span className="progress-time">{formatTime(currentTime)}</span>
+      <input 
+        type="range" 
+        className="slider" 
+        min={0} 
+        max={duration || 1}
+        step="any"
+        value={Math.min(currentTime, duration || 1)}
+        style={fill(currentTime, duration)}
+        disabled={!duration}
+        onChange={e => seek(Number(e.target.value))} 
+        aria-label="Позиция воспроизведения"
+        aria-valuetext={`${formatTime(currentTime)} из ${formatTime(duration)}`}
+      />
+      <span className="progress-time">{formatTime(duration)}</span>
     </div>
   )
-}
+})
+
+const Queue = observer(({onClose}: {onClose: () => void}) => {
+  const {playerStore} = useStore();
+  const {queue, index, goTo} = playerStore;
+
+  return (
+    <section className="queue" aria-label="Очередь воспроизведения">
+      <header>
+        <h3>Очередь</h3>
+        <button type="button" className="icon-button" onClick={onClose} aria-label="Закрыть очередь">
+          <Icon name="close" fitted />
+        </button>
+      </header>
+      {queue.length === 0 && <p className="muted">Очередь пуста</p>}
+      <ol>
+        {queue.map((track, i) => (
+          <li key={track.id}>
+            <button 
+              type="button" 
+              className={i === index ? 'active' : ''} 
+              onClick={() => i !== index && goTo(i)}
+              aria-current={i === index}
+            >
+              <strong>{track.title}</strong>
+              <span>{track.author}</span>
+            </button>
+          </li>
+        ))}
+      </ol>
+    </section>
+  )
+})
+
+export default observer(function Player() {
+  const {playerStore} = useStore();
+  const {current, playing, shuffle, repeat, muted, volume} = playerStore;
+  const [queueOpen, setQueueOpen] = useState(false);
+  const silent = muted || volume === 0;
+
+  useEffect(() => {
+    // Space toggles playback unless the focused element uses the key itself.
+    const handleKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement;
+      const usesSpace = target.closest('input:not([type=range]), textarea, select, button, a, [contenteditable], [role=dialog]');
+
+      if (e.code === 'Space' && !e.repeat && !usesSpace && playerStore.current) {
+        e.preventDefault();
+        playerStore.toggle();
+      }
+    }
+
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [playerStore]);
+
+  return (
+    <footer className="player" aria-label="Плеер">
+      {queueOpen && <Queue onClose={() => setQueueOpen(false)} />}
+
+      <div className="player-track">
+        {current ?
+          <>
+            <div className="player-cover">
+              <Cover url={current.poster?.url} seed={current.id} alt={current.title} />
+            </div>
+            <div className="player-text">
+              <Link to={`/tracks/${current.id}`} className="track-name">{current.title}</Link>
+              <span className="artist-name">{current.author}</span>
+            </div>
+          </> :
+          <span className="muted">Выберите трек</span>
+        }
+      </div>
+
+      <div className="player-center">
+        <div className="player-buttons">
+          <button 
+            type="button" 
+            className={`icon-button ${shuffle ? 'active' : ''}`} 
+            onClick={playerStore.toggleShuffle} 
+            title="Перемешать" 
+            aria-label="Перемешать"
+            aria-pressed={shuffle}
+          >
+            <Icon name="random" fitted />
+          </button>
+          <button 
+            type="button" 
+            className="icon-button" 
+            onClick={playerStore.prev} 
+            disabled={!current} 
+            title="Предыдущий" 
+            aria-label="Предыдущий трек"
+          >
+            <Icon name="step backward" fitted />
+          </button>
+          <button 
+            type="button" 
+            className="round-button" 
+            onClick={playerStore.toggle} 
+            disabled={!current} 
+            title={playing ? 'Пауза' : 'Играть'} 
+            aria-label={playing ? 'Пауза' : 'Играть'}
+          >
+            <Icon name={playing ? 'pause' : 'play'} fitted />
+          </button>
+          <button 
+            type="button" 
+            className="icon-button" 
+            onClick={playerStore.next} 
+            disabled={!current} 
+            title="Следующий" 
+            aria-label="Следующий трек"
+          >
+            <Icon name="step forward" fitted />
+          </button>
+          <button 
+            type="button" 
+            className={`icon-button repeat ${repeat !== 'off' ? 'active' : ''}`} 
+            onClick={playerStore.cycleRepeat} 
+            title={repeatTitles[repeat]} 
+            aria-label={repeatTitles[repeat]}
+          >
+            <Icon name="repeat" fitted />
+            {repeat === 'one' && <span className="badge">1</span>}
+          </button>
+        </div>
+        <PlaybackBar />
+      </div>
+
+      <div className="player-right">
+        <button 
+          type="button" 
+          className={`icon-button ${queueOpen ? 'active' : ''}`} 
+          onClick={() => setQueueOpen(!queueOpen)} 
+          title="Очередь" 
+          aria-label="Очередь"
+          aria-expanded={queueOpen}
+        >
+          <Icon name="list" fitted />
+        </button>
+        <button 
+          type="button" 
+          className="icon-button volume-button" 
+          onClick={playerStore.toggleMute} 
+          title={muted ? 'Включить звук' : 'Выключить звук'} 
+          aria-label={muted ? 'Включить звук' : 'Выключить звук'}
+        >
+          <Icon name={silent ? 'volume off' : volume < 50 ? 'volume down' : 'volume up'} fitted />
+        </button>
+        <input 
+          type="range" 
+          className="slider volume-slider" 
+          min={0} 
+          max={100} 
+          value={muted ? 0 : volume}
+          style={fill(muted ? 0 : volume, 100)}
+          onChange={e => playerStore.setVolume(Number(e.target.value))} 
+          aria-label="Громкость"
+        />
+      </div>
+    </footer>
+  )
+})

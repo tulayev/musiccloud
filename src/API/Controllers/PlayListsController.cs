@@ -2,7 +2,6 @@ using Application.CQRS.PlayLists.Commands;
 using Application.CQRS.PlayLists.Queries;
 using Application.DTOs.PlayLists;
 using Microsoft.AspNetCore.Mvc;
-using Models;
 
 namespace API.Controllers
 {
@@ -21,13 +20,13 @@ namespace API.Controllers
         }
 
         [HttpPost]
-        public async Task<IActionResult> Create(PlayList playList)
+        public async Task<IActionResult> Create(PlayListFormDto playList)
         {
             return HandleResponse(await Mediator.Send(new CreatePlayListCommand(playList)));
         }
 
         [HttpPut("{id}")]
-        public async Task<IActionResult> Edit(Guid id, PlayList playList)
+        public async Task<IActionResult> Edit(Guid id, PlayListFormDto playList)
         {
             playList.Id = id;
             return HandleResponse(await Mediator.Send(new UpdatePlayListCommand(playList)));
@@ -43,6 +42,12 @@ namespace API.Controllers
         public async Task<IActionResult> AddToPlayList(AddTrackToPlayListDto addTrackToPlayListDto)
         {
             return HandleResponse(await Mediator.Send(new AddTrackToPlayListCommand(addTrackToPlayListDto)));
+        }
+
+        [HttpDelete("{id}/tracks/{trackId}")]
+        public async Task<IActionResult> RemoveFromPlayList(Guid id, Guid trackId)
+        {
+            return HandleResponse(await Mediator.Send(new RemoveTrackFromPlayListCommand(id, trackId)));
         }
     }
 }

@@ -1,16 +1,18 @@
 import { useEffect } from 'react';
-import { Link, useParams } from 'react-router-dom';
-import { Button } from 'semantic-ui-react';
+import { useNavigate, useParams } from 'react-router-dom';
 import Spinner from '../../layout/Spinner';
 import { observer } from 'mobx-react-lite';
 import { useStore } from '../../store/store';
+import Cover from '../../components/Cover';
+import PlayButton from '../../components/PlayButton';
+import TrackActions from './TrackActions';
 import TrackDetailsChat from './TrackDetailsChat';
 
 const TrackDetails = () => {
   const {id} = useParams<{id: string}>();
+  const navigate = useNavigate();
   const {trackStore} = useStore();
-  const {userStore} = useStore();
-  const {loadTrackSingle, track, deleteTrack, loadingInitial} = trackStore;
+  const {loadTrackSingle, track} = trackStore;
 
   useEffect(() => {
     if (id) {
@@ -18,45 +20,27 @@ const TrackDetails = () => {
     }
   }, [id, loadTrackSingle]);
 
-  if (!track || loadingInitial)
+  if (!track || track.id !== id)
     return <Spinner />
 
   return (
     <div className="track_details_container">
-      <div className="image_cover">
-        <img 
-          src={track.poster ? track.poster.url : '/assets/images/zaglushka.jpg' } 
-          alt={track.title} 
-        />
+      <div className="details-header">
+        <div className="details-cover">
+          <Cover url={track.poster?.url} seed={track.id} alt={track.title} />
+        </div>
+        <div className="details-text">
+          <h1>{track.title}</h1>
+          <p>{track.author}</p>
+          {track.genre && <p className="muted">Жанр: {track.genre}</p>}
+          {track.uploader && <p className="muted">Загрузил(а): {track.uploader.displayName}</p>}
+          {!track.audio && <p className="muted">Аудиофайл ещё не загружен</p>}
+          <div className="details-actions">
+            <PlayButton track={track} />
+            <TrackActions track={track} onDeleted={() => navigate('/your-music', {replace: true})} />
+          </div>
+        </div>
       </div>
-      <div>
-        <h2>Название: {track.title}</h2>
-        <p>Автор: {track.author}</p>
-        <p>Жанр: {track.genre}</p>
-      </div>
-      <div>
-        {
-          userStore.user?.username === track.uploader?.username &&
-          <>
-            <Button 
-              as={Link} 
-              to={`/tracks/edit/${track.id}`} 
-              color="green"
-            >
-              Изменить
-            </Button>  
-            <Button 
-              onClick={() => {
-                deleteTrack(track.id)
-                window.location.reload()
-              }}
-              color="red"
-            >
-              Удалить
-            </Button>  
-          </>
-        }
-      </div>  
 
       <TrackDetailsChat trackId={track.id} />
     </div>

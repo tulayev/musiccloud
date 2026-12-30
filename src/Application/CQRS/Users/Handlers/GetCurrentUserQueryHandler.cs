@@ -28,6 +28,11 @@ namespace Application.CQRS.Users.Handlers
         {
             var user = await _userManager.FindByEmailAsync(request.Email);
 
+            if (user == null)
+            {
+                return ApiResponse<UserDto>.Failure(new Exception("Пользователь не найден"));
+            }
+
             var userDto = _mapper.Map<UserDto>(user);
             userDto.Token = _tokenService.CreateToken(user);
 

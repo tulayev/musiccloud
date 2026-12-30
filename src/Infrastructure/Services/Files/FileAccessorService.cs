@@ -1,7 +1,9 @@
 using Application.Common.Interfaces.Files;
+using Application.Helpers;
 using CloudinaryDotNet;
 using CloudinaryDotNet.Actions;
 using Microsoft.Extensions.Options;
+using Models;
 
 namespace Infrastructure.Services.Files
 {
@@ -29,9 +31,7 @@ namespace Infrastructure.Services.Files
 
         public async Task<FileUploadResult> AddFile(Stream stream, string filename)
         {
-            var ext = Path.GetExtension(filename).ToLower();
-
-            var uploadResult = ext == ".mp3"
+            var uploadResult = FileTypes.IsAudio(filename)
                 ? await UploadAudio(stream, filename)
                 : await UploadImage(stream, filename);
 
@@ -43,11 +43,13 @@ namespace Infrastructure.Services.Files
             return new FileUploadResult(uploadResult.PublicId, uploadResult.SecureUrl.ToString());
         }
 
-        public async Task<string?> DeleteFile(string publicId)
+        public async Task DeleteFile(AppFile file)
         {
-            var result = await _cloudinary.DestroyAsync(new DeletionParams(publicId));
-
-            return result.Result == "ok" ? result.Result : null;
+            // Cloudinary keeps audio under the "video" resource type and won't find it as an image.
+            await _cloudinary.DestroyAsync(new DeletionParams(file.PublicId)
+            {
+                ResourceType = FileTypes.IsAudio(file.Url) ? ResourceType.Video : ResourceType.Image
+            });
         }
 
         private async Task<RawUploadResult> UploadAudio(Stream stream, string filename)

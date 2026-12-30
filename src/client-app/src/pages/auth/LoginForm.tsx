@@ -1,29 +1,31 @@
-import { ErrorMessage, Form, Formik } from 'formik';
-import { observer } from 'mobx-react-lite';
-import { Button, Header, Label } from 'semantic-ui-react';
+import { Form, Formik } from 'formik';
+import { Button, Header } from 'semantic-ui-react';
 import MyTextInput from '../../components/form/MyTextInput';
 import { useStore } from '../../store/store';
 
-export default observer(function LoginForm() {
+export default function LoginForm() {
   const {userStore} = useStore();
 
   return (
     <Formik
-      initialValues={{email: '', password: '', error: null}}
-      onSubmit={(values, {setErrors}) => userStore.login(values).catch(_ => setErrors({error: 'Неправильный пароль или email'}))}
+      initialValues={{email: '', password: ''}}
+      onSubmit={values => userStore.login(values).catch(err => console.log(err))}
     >
-      {({handleSubmit, isSubmitting, errors}) => (
-        <Form className="ui form" onSubmit={handleSubmit} autoComplete="off">
-          <Header as="h2" content="Войти" color="teal" textAlign="center" />
+      {({isSubmitting, values}) => (
+        <Form className="ui form">
+          <Header as="h2" content="Войти" />
           <MyTextInput name="email" placeholder="Email" type="email" />
           <MyTextInput name="password" placeholder="Пароль" type="password" />
-          <ErrorMessage 
-            name="error"
-            render={() => <Label style={{marginBottom: '10px'}} basic color="red" content={errors.error} />}  
+          <Button 
+            loading={isSubmitting} 
+            disabled={isSubmitting || !values.email || !values.password} 
+            primary 
+            content="Войти" 
+            type="submit" 
+            fluid 
           />
-          <Button loading={isSubmitting} positive content="Войти" type="submit" fluid />
         </Form>
       )}
     </Formik>
   )
-})
+}
