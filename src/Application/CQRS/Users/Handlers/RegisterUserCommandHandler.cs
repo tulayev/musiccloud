@@ -27,12 +27,12 @@ namespace Application.CQRS.Users.Handlers
 
         public async Task<ApiResponse<UserDto>> Handle(RegisterUserCommand command, CancellationToken cancellationToken)
         {
-            if (await _userManager.Users.AnyAsync(u => u.Email == command.RegisterDto.Email, cancellationToken: cancellationToken))
+            if (await _userManager.FindByEmailAsync(command.RegisterDto.Email) != null)
             {
                 return ApiResponse<UserDto>.Failure(new Exception("Email уже зарегистрирован"));
             }
 
-            if (await _userManager.Users.AnyAsync(u => u.UserName == command.RegisterDto.Username, cancellationToken: cancellationToken))
+            if (await _userManager.FindByNameAsync(command.RegisterDto.Username) != null)
             {
                 return ApiResponse<UserDto>.Failure(new Exception("UserName уже зарегистрирован"));
             }
@@ -48,7 +48,7 @@ namespace Application.CQRS.Users.Handlers
 
             if (!result.Succeeded)
             {
-                return ApiResponse<UserDto>.Failure(new Exception("Возникла ошибка при регистрации!"));
+                return ApiResponse<UserDto>.Failure(new Exception(string.Join(" ", result.Errors.Select(e => e.Description))));
             }
 
             var userDto = _mapper.Map<UserDto>(user);

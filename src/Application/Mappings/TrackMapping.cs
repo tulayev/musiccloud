@@ -13,7 +13,10 @@ namespace Application.Mappings
 
             CreateMap<CreateTrackDto, Track>();
 
-            CreateMap<UpdateTrackDto, Track>();
+            // Files are optional on update, the handler applies them.
+            CreateMap<UpdateTrackDto, Track>()
+                .ForMember(d => d.PosterId, o => o.Ignore())
+                .ForMember(d => d.AudioId, o => o.Ignore());
         }
     }
 }

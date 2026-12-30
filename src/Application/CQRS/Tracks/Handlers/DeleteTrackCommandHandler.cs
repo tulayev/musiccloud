@@ -1,5 +1,6 @@
 ﻿using Application.Common.Interfaces.Files;
 using Application.Common.Interfaces.Repository;
+using Application.Common.Interfaces.Users;
 using Application.CQRS.Tracks.Commands;
 using Application.Helpers;
 using MediatR;
@@ -11,12 +12,15 @@ namespace Application.CQRS.Tracks.Handlers
     public class DeleteTrackCommandHandler : IRequestHandler<DeleteTrackCommand, ApiResponse<Unit>>
     {
         private readonly IUnitOfWork _unitOfWork;
+        private readonly IUserAccessorService _userAccessorService;
         private readonly IFileAccessorService _fileAccessorService;
 
         public DeleteTrackCommandHandler(IUnitOfWork unitOfWork, 
+            IUserAccessorService userAccessorService, 
             IFileAccessorService fileAccessorService)
         {
             _unitOfWork = unitOfWork;
+            _userAccessorService = userAccessorService;
             _fileAccessorService = fileAccessorService;
         }
 
@@ -32,21 +36,22 @@ namespace Application.CQRS.Tracks.Handlers
                 return null;
             }
 
-            if (track.Poster != null)
+            if (track.UserId != _userAccessorService.User.Id)
             {
-                await _fileAccessorService.DeleteFile(track.Poster.PublicId);
-                _unitOfWork.Delete(track.Poster);
+                return ApiResponse<Unit>.Failure(new Exception("Можно удалять только свои треки"));
             }
 
-            if (track.Audio != null)
-            {
-                await _fileAccessorService.DeleteFile(track.Audio.PublicId);
-                _unitOfWork.Delete(track.Audio);
-            }
+            var files = new[] { track.Poster, track.Audio }.Where(f => f != null).ToList();
 
             _unitOfWork.Delete(track);
-
+            _unitOfWork.DeleteRange<AppFile>(files);
             await _unitOfWork.SaveChangesAsync();
+
+            // Only after the database commit, so a failed save never leaves a track without its files.
+            foreach (var file in files)
+            {
+                await _fileAccessorService.DeleteFile(file);
+            }
 
             return ApiResponse<Unit>.Success(Unit.Value);
         }

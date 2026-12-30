@@ -13,25 +13,39 @@ export default class FileStore {
     makeAutoObservable(this);
   }
 
-  upload = async (file: Blob, isAudio = false) => {
-    runInAction(() => isAudio ? this.uploadingAudio = true : this.uploadingImage = true);
+  // Without this, files uploaded for one track would be attached to the next one too.
+  reset = () => {
+    this.audioFile = undefined;
+    this.imageFile = undefined;
+  }
+
+  uploadAudio = async (file: Blob) => {
+    this.uploadingAudio = true;
     
     try {
-      const { data } = await api.Files.upload(file);
-      
-      runInAction(() => {
-        if (isAudio) {
-          this.audioFile = data
-          toast.success("Трек загружен")
-          this.uploadingAudio = false
-        } else {
-          this.imageFile = data
-          toast.success("Постер загружен")
-          this.uploadingImage = false
-        }
-      });
+      const data = await api.Files.upload(file);
+      runInAction(() => this.audioFile = data);
+      toast.success('Аудиофайл загружен');
     } catch (err) {
-      runInAction(() => isAudio ? this.uploadingAudio = false : this.uploadingImage = false);
+      console.log(err);
+      runInAction(() => this.audioFile = undefined);
+    } finally {
+      runInAction(() => this.uploadingAudio = false);
+    }
+  }
+
+  uploadImage = async (file: Blob) => {
+    this.uploadingImage = true;
+    
+    try {
+      const data = await api.Files.upload(file);
+      runInAction(() => this.imageFile = data);
+      toast.success('Постер загружен');
+    } catch (err) {
+      console.log(err);
+      runInAction(() => this.imageFile = undefined);
+    } finally {
+      runInAction(() => this.uploadingImage = false);
     }
   }
 }

@@ -7,12 +7,13 @@ export default observer(function ModalContainer() {
 
   return (
     <Modal 
-      open={modalStore.modal.open} 
+      open={!!modalStore.body} 
       onClose={modalStore.closeModal} 
       size="mini"
+      closeIcon
     >
       <Modal.Content>
-        {modalStore.modal.body}
+        {modalStore.body}
       </Modal.Content>
     </Modal>
   )

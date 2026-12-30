@@ -10,7 +10,7 @@ namespace Application.DTOs.Users
         [EmailAddress]
         public string Email { get; set; }
         [Required]
-        [RegularExpression("(?=.*\\d)(?=.*[a-z])(?=.*[A-Z]).{4,8}$", ErrorMessage = "Слишком лёгкий пароль!")]
+        [RegularExpression("(?=.*\\d)(?=.*[a-z])(?=.*[A-Z]).{6,}", ErrorMessage = "Пароль: минимум 6 символов, заглавная и строчная латинские буквы и цифра")]
         public string Password { get; set; }
         [Required]
         public string Username { get; set; }

@@ -60,7 +60,16 @@ namespace Infrastructure
 
             services.AddScoped<ITokenService, TokenService>();
             services.AddScoped<IUserAccessorService, UserAccessorService>();
-            services.AddScoped<IFileAccessorService, FileAccessorService>();
+
+            if (string.IsNullOrWhiteSpace(config["Cloudinary:CloudName"]))
+            {
+                services.AddScoped<IFileAccessorService, LocalFileAccessorService>();
+            }
+            else
+            {
+                services.AddScoped<IFileAccessorService, FileAccessorService>();
+            }
+
             services.AddScoped<IUnitOfWork, UnitOfWork>();
             services.Configure<CloudinarySettings>(config.GetSection("Cloudinary"));
 

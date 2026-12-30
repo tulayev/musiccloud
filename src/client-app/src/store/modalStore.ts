@@ -1,27 +1,18 @@
-import { makeAutoObservable } from 'mobx';
-
-interface Modal {
-  open: boolean;
-  body: JSX.Element | null;
-}
+import { makeAutoObservable, observable } from 'mobx';
 
 export default class ModalStore {
-  modal: Modal = {
-    open: false,
-    body: null
-  };
+  body: JSX.Element | null = null;
 
   constructor() {
-    makeAutoObservable(this);
+    // By reference: MobX must not turn React elements into observable proxies.
+    makeAutoObservable(this, { body: observable.ref });
   }
 
   openModal = (content: JSX.Element) => {
-    this.modal.open = true;
-    this.modal.body = content;
+    this.body = content;
   }
 
   closeModal = () => {
-    this.modal.open = false;
-    this.modal.body = null;
+    this.body = null;
   }
 }

@@ -28,9 +28,12 @@ namespace Application.CQRS.PlayLists.Handlers
 
         public async Task<ApiResponse<List<PlayListDto>>> Handle(GetPlayListsQuery request, CancellationToken cancellationToken)
         {
+            var userId = _userAccessorService.User.Id;
+
             var userPlayLists = await _unitOfWork.GetQueryable<PlayList>()
+                .Where(p => p.UserId == userId)
+                .OrderBy(p => p.Name)
                 .ProjectTo<PlayListDto>(_mapper.ConfigurationProvider)
-                .Where(p => p.Owner.Username == _userAccessorService.User.UserName)
                 .ToListAsync(cancellationToken);
 
             return ApiResponse<List<PlayListDto>>.Success(userPlayLists);

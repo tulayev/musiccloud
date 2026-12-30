@@ -1,40 +1,44 @@
-services:
-  postgres:
-    container_name: postgres
-    image: postgres:17
-    environment:
-      - POSTGRES_USER=postgres
-      - POSTGRES_PASSWORD=postgres
-      - POSTGRES_DB=MusicCloudDb
-    ports:
-      - "5433:5432"
-    volumes:
-      - pgdata:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres"]
-      interval: 5s
-      timeout: 5s
-      retries: 5
+name: musiccloud
 
-  music-cloud-api:
-    container_name: music-cloud-api
+services:
+  api:
+    container_name: musiccloud-api
     image: umarbek/music-cloud-api:latest
-    build: 
+    build:
       context: .
       dockerfile: src/API/Dockerfile
     environment:
-      - ASPNETCORE_ENVIRONMENT=Development
+      - ASPNETCORE_ENVIRONMENT=Production
       - ASPNETCORE_URLS=http://+:80
-      - ConnectionStrings__DefaultConnection=Server=postgres;Port=5432;Database=MusicCloudDb;User Id=postgres;Password=postgres;Include Error Detail=true
-      # - ClientUrl=http://music-cloud-client TODO: add Docker support for the client app.
-      - Cloudinary__CloudName=
-      - Cloudinary__ApiKey=
-      - Cloudinary__ApiSecret=
+      - ConnectionStrings__Default=Data source=/app/data/musiccloud.db
+      - LocalStorage__Path=/app/data/uploads
+      # Optional, from the shell or a .env file. Without Cloudinary, uploads are stored in the volume below.
+      - TokenKey
+      - Cloudinary__CloudName=${CLOUDINARY_CLOUD_NAME:-}
+      - Cloudinary__ApiKey=${CLOUDINARY_API_KEY:-}
+      - Cloudinary__ApiSecret=${CLOUDINARY_API_SECRET:-}
+    volumes:
+      - data:/app/data
+    healthcheck:
+      # The runtime image has neither curl nor wget.
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/80 && printf 'GET /api/tracks HTTP/1.0\\r\\n\\r\\n' >&3 && head -1 <&3 | grep -q 200"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+
+  web:
+    container_name: musiccloud-web
+    image: umarbek/music-cloud-web:latest
+    build:
+      context: src/client-app
     ports:
-      - "5000:80"
+      - "${WEB_PORT:-3000}:80"
     depends_on:
-      postgres:
+      api:
         condition: service_healthy
+    restart: unless-stopped
 
 volumes:
-  pgdata:
+  data:
+    name: musiccloud-data

@@ -1,10 +1,10 @@
 ﻿using Application.Common.Interfaces.Repository;
-using Application.Common.Interfaces.Users;
 using Application.CQRS.Comments.Commands;
 using Application.DTOs.Comments;
 using Application.Helpers;
 using Application.Hubs;
 using AutoMapper;
+using AutoMapper.QueryableExtensions;
 using MediatR;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
@@ -16,46 +16,54 @@ namespace Application.CQRS.Comments.Handlers
     {
         private readonly IUnitOfWork _unitOfWork;
         private readonly IMapper _mapper;
-        private readonly IUserAccessorService _userAccessorService;
         private readonly IHubContext<ChatHub> _hubContext;
 
         public CreateCommentCommandHandler(IUnitOfWork unitOfWork, 
             IMapper mapper, 
-            IUserAccessorService userAccessorService,
             IHubContext<ChatHub> hubContext)
         {
             _unitOfWork = unitOfWork;
             _mapper = mapper;
-            _userAccessorService = userAccessorService;
             _hubContext = hubContext;
         }
 
         public async Task<ApiResponse<CommentDto>> Handle(CreateCommentCommand command, CancellationToken cancellationToken)
         {
+            if (string.IsNullOrWhiteSpace(command.Body))
+            {
+                return ApiResponse<CommentDto>.Failure(new Exception("Комментарий не может быть пустым"));
+            }
+
             var tracksCount = await _unitOfWork.GetQueryable<Track>()
                 .Where(t => t.Id == command.TrackId)
                 .CountAsync(cancellationToken);
 
             if (tracksCount == 0)
             {
-                return null;
+                return ApiResponse<CommentDto>.Failure(new Exception("Трек не найден"));
             }
 
             var comment = new Comment
             {
-                AuthorId = _userAccessorService.User.Id,
+                AuthorId = command.AuthorId,
                 TrackId = command.TrackId,
-                Body = command.Body
+                Body = command.Body.Trim()
             };
 
             await _unitOfWork.AddAsync(comment);
 
             await _unitOfWork.SaveChangesAsync();
 
-            await _hubContext.Clients.Group(comment.TrackId.ToString())
-                .SendAsync("ReceiveComment", comment.Body, cancellationToken: cancellationToken);
+            // Re-read through the projection: the DTO needs the author's name and image.
+            var commentDto = await _unitOfWork.GetQueryable<Comment>()
+                .Where(c => c.Id == comment.Id)
+                .ProjectTo<CommentDto>(_mapper.ConfigurationProvider)
+                .FirstAsync(cancellationToken);
 
-            return ApiResponse<CommentDto>.Success(_mapper.Map<CommentDto>(comment));
+            await _hubContext.Clients.Group(ChatHub.GroupName(comment.TrackId))
+                .SendAsync("ReceiveComment", commentDto, cancellationToken);
+
+            return ApiResponse<CommentDto>.Success(commentDto);
         }
     }
 }

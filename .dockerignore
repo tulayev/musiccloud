@@ -1,0 +1,10 @@
+.git
+.vs
+**/bin
+**/obj
+**/node_modules
+src/client-app
+src/API/uploads
+**/*.db
+**/*.db-shm
+**/*.db-wal

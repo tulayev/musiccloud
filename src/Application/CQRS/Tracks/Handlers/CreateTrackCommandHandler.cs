@@ -25,6 +25,17 @@ namespace Application.CQRS.Tracks.Handlers
 
         public async Task<ApiResponse<bool>> Handle(CreateTrackCommand request, CancellationToken cancellationToken)
         {
+            var filesError = await TrackFilesGuard.GetErrorAsync(_unitOfWork, 
+                request.CreateTrackDto.Id, 
+                request.CreateTrackDto.AudioId, 
+                request.CreateTrackDto.PosterId, 
+                cancellationToken);
+
+            if (filesError != null)
+            {
+                return ApiResponse<bool>.Failure(new Exception(filesError));
+            }
+
             request.CreateTrackDto.UserId = _userAccessorService.User.Id;
 
             await _unitOfWork.AddAsync(_mapper.Map<Track>(request.CreateTrackDto));

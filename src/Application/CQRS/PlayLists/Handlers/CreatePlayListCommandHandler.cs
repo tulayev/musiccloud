@@ -21,9 +21,12 @@ namespace Application.CQRS.PlayLists.Handlers
 
         public async Task<ApiResponse<bool>> Handle(CreatePlayListCommand request, CancellationToken cancellationToken)
         {
-            request.PlayList.UserId = _userAccessorService.User.Id;
-
-            await _unitOfWork.AddAsync(request.PlayList);
+            await _unitOfWork.AddAsync(new PlayList
+            {
+                Id = request.PlayList.Id,
+                Name = request.PlayList.Name.Trim(),
+                UserId = _userAccessorService.User.Id
+            });
 
             await _unitOfWork.SaveChangesAsync();
 
